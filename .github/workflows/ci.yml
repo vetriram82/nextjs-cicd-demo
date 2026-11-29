@@ -97,3 +97,21 @@ jobs:
           tags: |
             ghcr.io/${{ github.repository_owner }}/nextjs-cicd-demo:latest
             ghcr.io/${{ github.repository_owner }}/nextjs-cicd-demo:${{ github.sha }}
+  
+  deploy-ec2:
+    needs: docker
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy to EC2 via SSH
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ubuntu
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script: |
+            docker pull ghcr.io/${{ github.repository_owner }}/nextjs-cicd-demo:latest
+            docker stop nextjs-app || true
+            docker rm nextjs-app || true
+            docker run -d --name nextjs-app -p 80:80 --restart unless-stopped ghcr.io/${{ github.repository_owner }}/nextjs-cicd-demo:latest
+            docker image prune -f
